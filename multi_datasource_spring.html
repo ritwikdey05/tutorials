@@ -1,0 +1,104 @@
+<p>When you want to use multiple datasources in a Spring Boot JPA application to handle different flows, each datasource corresponds to its own database connection with separate transaction and entity management. This is a common pattern for:</p>
+<ul>
+    <li>Separating reads and writes.</li>
+    <li>Accessing different databases for different business domains or microservices.</li>
+    <li>Integrating legacy systems with new ones.</li>
+</ul>
+<h3 id="keyconsiderationsformultipledatasources">Key considerations for multiple datasources:</h3>
+<ol>
+    <li><strong>Define a <code>DataSource</code> bean for each database.</strong> </li>
+    <li><strong>Create a separate <code>EntityManagerFactory</code> for each datasource.</strong> </li>
+    <li><strong>Create a <code>PlatformTransactionManager</code> per datasource.</strong> </li>
+    <li><strong>Specify which packages correspond to which EntityManagerFactory (entity scanning).</strong> </li>
+    <li><strong>Use <code>@EnableJpaRepositories</code> with <code>entityManagerFactoryRef</code> and <code>transactionManagerRef</code> to bind repository interfaces to the correct datasource.</strong></li>
+</ol>
+<hr />
+<h3 id="examplesetupoutlinefortwodatasources">Example setup outline for two datasources</h3>
+<pre><code class="java language-java">@Configuration
+@EnableTransactionManagement
+@EnableJpaRepositories(
+    basePackages = "com.yourcompany.flow1.repository",
+    entityManagerFactoryRef = "flow1EntityManagerFactory",
+    transactionManagerRef = "flow1TransactionManager"
+)
+public class Flow1DataSourceConfig {
+
+    @Bean
+    @ConfigurationProperties(prefix = "spring.datasource.flow1")
+    public DataSource flow1DataSource() {
+        return DataSourceBuilder.create().build();
+    }
+
+    @Bean
+    public LocalContainerEntityManagerFactoryBean flow1EntityManagerFactory(EntityManagerFactoryBuilder builder) {
+        return builder
+                .dataSource(flow1DataSource())
+                .packages("com.yourcompany.flow1.entity")
+                .persistenceUnit("flow1PU")
+                .build();
+    }
+
+    @Bean
+    public PlatformTransactionManager flow1TransactionManager(EntityManagerFactory flow1EntityManagerFactory) {
+        return new JpaTransactionManager(flow1EntityManagerFactory);
+    }
+}
+
+@Configuration
+@EnableTransactionManagement
+@EnableJpaRepositories(
+    basePackages = "com.yourcompany.flow2.repository",
+    entityManagerFactoryRef = "flow2EntityManagerFactory",
+    transactionManagerRef = "flow2TransactionManager"
+)
+public class Flow2DataSourceConfig {
+
+    @Bean
+    @ConfigurationProperties(prefix = "spring.datasource.flow2")
+    public DataSource flow2DataSource() {
+        return DataSourceBuilder.create().build();
+    }
+
+    @Bean
+    public LocalContainerEntityManagerFactoryBean flow2EntityManagerFactory(EntityManagerFactoryBuilder builder) {
+        return builder
+                .dataSource(flow2DataSource())
+                .packages("com.yourcompany.flow2.entity")
+                .persistenceUnit("flow2PU")
+                .build();
+    }
+
+    @Bean
+    public PlatformTransactionManager flow2TransactionManager(EntityManagerFactory flow2EntityManagerFactory) {
+        return new JpaTransactionManager(flow2EntityManagerFactory);
+    }
+}
+</code></pre>
+<hr />
+<h3 id="importantnotes">Important Notes:</h3>
+<ul>
+    <li>Each datasource configuration is isolated.</li>
+    <li>You can use different DB types if needed (e.g., HSQLDB for one, MySQL for another).</li>
+    <li><code>@EnableJpaRepositories</code> points each set of repository interfaces to relevant datasource beans.</li>
+    <li>Your application code calls repositories normally; Spring routes them to the correct datasource and transaction manager.</li>
+    <li>You need to configure separate properties in <code>application.yml</code> or <code>.properties</code> for each datasource (<code>spring.datasource.flow1.*</code>, <code>spring.datasource.flow2.*</code>).</li>
+</ul>
+<hr />
+<h3 id="inapplicationymlexamplefortwodatasources">In <code>application.yml</code>, example for two datasources:</h3>
+<pre><code class="yaml language-yaml">spring:
+  datasource:
+    flow1:
+      url: jdbc:mysql://localhost:3306/flow1_db
+      username: flow1_user
+      password: flow1_pass
+      driver-class-name: com.mysql.cj.jdbc.Driver
+
+    flow2:
+      url: jdbc:hsqldb:mem:flow2_db
+      username: sa
+      password:
+      driver-class-name: org.hsqldb.jdbc.JDBCDriver
+</code></pre>
+<hr />
+<p>This approach provides strong separation of flows backed by different databases with dedicated transaction boundaries and entity management. Spring Boot facilitates managing multiple datasources cleanly but requires explicit config like above to avoid ambiguity.</p>
+<p>If you want, I can help you with detailed config and best practices specific to your flows or databases.</p>
